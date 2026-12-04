@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../lib/client-api";
 
 export function useRemote<T>(path: string) {
@@ -28,14 +28,17 @@ export function useRemote<T>(path: string) {
 }
 
 export function useAction() {
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   async function run(action: () => Promise<unknown>, message?: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true); setError(""); setNotice("");
     try { await action(); if (message) setNotice(message); }
     catch (failure) { setError((failure as Error).message); }
-    finally { setBusy(false); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   return { busy, error, notice, run };
 }

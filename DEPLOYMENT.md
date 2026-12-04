@@ -24,3 +24,9 @@ Use Django Admin to add enabled shipping methods and pricing rules, record freig
 Point DATABASE_URL at an accessible PostgreSQL database. From backend run python manage.py test, python manage.py makemigrations --check --dry-run and python manage.py spectacular --validate --fail-on-warn. From frontend run npm ci, npm run lint, npm run typecheck and npm run build.
 
 For the isolated browser smoke test, create a disposable PostgreSQL database named khaneh_browser. Set DEBUG=1 and DATABASE_URL to that database, migrate, then run python backend/manage.py shell < tests/browser_fixture.py. Start Django on 127.0.0.1:8000 and Next.js with npm run dev -- --hostname 127.0.0.1. From frontend run npm run test:browser with Chromium installed. KHANEH_CHROMIUM overrides the browser binary and KHANEH_SMOKE_URL overrides the local frontend origin. Keep Zibal and other real payment providers disabled in this test environment.
+
+## Storefront API and fonts
+
+The production storefront uses https://api.woodzyhome.ir/api/v1 by default. Browser requests to /store-api/ are proxied by Next.js to the configured API, including registration, CSRF and session cookies. To use a local Compose backend, set INTERNAL_API_URL=http://backend:8000/api/v1. The API deployment must trust the actual storefront HTTPS origin in FRONTEND_URL. Keep the API host and storefront host distinct when deploying separate services.
+
+Next.js downloads the variable Vazirmatn font from Google Fonts during the build and serves it locally. The build host needs HTTPS access to fonts.googleapis.com and fonts.gstatic.com. The Django admin serves its own checked-in WOFF2 subsets, including a preload for Arabic script.

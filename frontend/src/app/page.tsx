@@ -3,7 +3,7 @@ import { ArticleCards, CatalogCards, CategoryCards, SectionHeading, StoreImage, 
 import { Newsletter } from "../features/newsletter";
 import { editorialSchema, pageMetadata } from "../lib/seo";
 import { localPath, readApi, siteUrl } from "../lib/store";
-import type { Article, Category, Page, Product, Section } from "../lib/types";
+import type { Article, Category, Page, ProductCard, Section } from "../lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,16 +12,17 @@ export function generateMetadata() {
 }
 
 export default async function Home() {
-  const [sections, categories, products, articles, schema] = await Promise.all([
-    readApi<Section[]>("content/homepage/"),
+  const [sections, categories, products, schema] = await Promise.all([
+    readApi<Section[]>("content/homepage/?view=card"),
     readApi<Category[]>("catalog/categories/"),
-    readApi<Page<Product>>("catalog/products/"),
-    readApi<Page<Article>>("content/articles/"),
+    readApi<Page<ProductCard>>("catalog/products/?view=card&limit=4"),
     editorialSchema("/"),
   ]);
   const hero = sections?.find((section) => section.kind === "hero");
   const heroHref = localPath(hero?.link) ?? "/products";
   const features = sections?.filter((section) => section.kind !== "hero") ?? [];
+  const articles = features.some((section) => section.kind === "blog")
+    ? await readApi<Page<Article>>("content/articles/") : null;
   return <div className="shell page-space section-stack">
     <StructuredData values={[{ "@context": "https://schema.org", "@type": "Organization", name: "خانه اکسوریا", url: siteUrl }, schema]} />
     <div className="hero">

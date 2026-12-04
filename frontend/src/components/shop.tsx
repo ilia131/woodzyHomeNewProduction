@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { tomans } from "../lib/format";
 import { jsonLd } from "../lib/seo";
 import { mediaPath } from "../lib/store";
-import type { Article, Category, Product } from "../lib/types";
+import type { Article, Category, ProductCard } from "../lib/types";
 
 export function StoreImage({ source, alt, sizes = "(max-width: 700px) 90vw, 32vw", priority = false }: {
   source?: string | null; alt: string; sizes?: string; priority?: boolean;
@@ -60,7 +60,7 @@ export function PageHeading({ title, description, trail }: { title: string; desc
   </header>;
 }
 
-export function CatalogCards({ products }: { products: Product[] }) {
+export function CatalogCards({ products }: { products: ProductCard[] }) {
   if (!products.length) return <p className="empty">محصولی پیدا نشد.</p>;
   return <div className="card-grid">{products.map((product) => {
     const image = product.images[0];
@@ -69,7 +69,7 @@ export function CatalogCards({ products }: { products: Product[] }) {
     const min = variants.length ? Math.min(...variants.map((variant) => variant.unit_price)) : product.base_price;
     const varies = variants.some((variant) => variant.unit_price > min);
     return <article className="product-card" key={product.slug}>
-      <Link href={`/products/${product.slug}`}>
+      <Link href={`/products/${product.slug}`} prefetch={false}>
         <div className="tile-image"><StoreImage source={image?.image} alt={image?.alt || product.name} /></div>
         <div className="tile-copy">
           {product.brand && <p className="quiet">{product.brand}</p>}
@@ -84,7 +84,7 @@ export function CatalogCards({ products }: { products: Product[] }) {
 export function CategoryCards({ categories }: { categories: Category[] }) {
   if (!categories.length) return <p className="empty">دسته‌بندی منتشر نشده است.</p>;
   return <div className="card-grid">{categories.map((category) =>
-    <Link className="category-card" href={`/categories/${category.slug}`} key={category.slug}>
+    <Link className="category-card" href={`/categories/${category.slug}`} prefetch={false} key={category.slug}>
       {category.image && <div className="tile-image"><StoreImage source={category.image} alt={category.name} /></div>}
       <span>{category.name}</span><span aria-hidden="true">←</span>
     </Link>)}</div>;
@@ -93,7 +93,7 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
 export function ArticleCards({ articles }: { articles: Article[] }) {
   if (!articles.length) return <p className="empty">مطلبی منتشر نشده است.</p>;
   return <div className="card-grid">{articles.map((article) =>
-    <article className="product-card" key={article.slug}><Link href={`/blog/${article.slug}`}>
+    <article className="product-card" key={article.slug}><Link href={`/blog/${article.slug}`} prefetch={false}>
       <div className="tile-image"><StoreImage source={article.image} alt={article.title} /></div>
       <div className="tile-copy"><p className="quiet">{article.topic}</p><h3>{article.title}</h3>
         <p>{article.summary}</p></div>

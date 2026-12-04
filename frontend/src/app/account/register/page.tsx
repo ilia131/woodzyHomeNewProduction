@@ -1,5 +1,5 @@
 import { PrivatePage, privateMetadata } from "../../../components/private-page";
-import { AuthScreen } from "../../../features/account";
+import { AuthScreen } from "../../../features/auth";
 import { localPath } from "../../../lib/store";
 
 export const metadata = privateMetadata("ساخت حساب");

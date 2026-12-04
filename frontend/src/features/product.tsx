@@ -7,7 +7,7 @@ import { api, ApiError } from "../lib/client-api";
 import { number, tomans } from "../lib/format";
 import type { Product, Variant } from "../lib/types";
 
-export function ProductControls({ product }: { product: Product }) {
+export function ProductControls({ product }: { product: Pick<Product, "name" | "slug" | "sku" | "brand" | "short_description" | "base_price" | "variants" | "images"> }) {
   const first = product.variants.find((variant) => variant.available > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState<number | undefined>(first?.id);
   const [index, setIndex] = useState(0);

@@ -10,6 +10,10 @@ export type Product = {
   images: Array<{ image: string; alt: string; main: boolean; variant: number | null }>;
   specifications: Array<{ name: string; value: string }>;
 };
+export type ProductCard = Pick<Product, "name" | "slug" | "brand" | "base_price"> & {
+  variants: Array<Pick<Variant, "unit_price" | "available">>;
+  images: Array<Pick<Product["images"][number], "image" | "alt">>;
+};
 export type Review = { author: string; rating: number; body: string; created_at: string };
 export type Article = {
   slug: string; title: string; summary: string; author: string; topic: string; tags: string[];
@@ -18,7 +22,7 @@ export type Article = {
 export type ContentPage = { slug: string; title: string; body: string; updated_at: string };
 export type Section = {
   id: number; kind: string; title: string; body: string; image: string | null; link: string; link_label: string;
-  products: Product[]; categories: Category[];
+  products: ProductCard[]; categories: Category[];
 };
 export type Profile = { phone: string; name: string; email: string; email_verified: boolean };
 export type Address = {

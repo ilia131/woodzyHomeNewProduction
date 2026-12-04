@@ -1,14 +1,14 @@
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Prefetch, Sum
 from django.urls import path
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, PolymorphicProxySerializer
 from rest_framework import generics, serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import enforce_csrf
-from apps.catalog.api import CatalogPagination, CategorySerializer, ProductSerializer
+from apps.catalog.api import CatalogPagination, CategorySerializer, ProductCardSerializer, ProductSerializer
 from apps.catalog.selectors import products, public_category_ids
 from apps.catalog.models import Category, Product
 
@@ -115,11 +115,18 @@ class SectionSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(ProductSerializer(many=True))
     def get_products(self, section):
-        queryset = products()
-        selected = section.products.values("pk")
-        if selected.exists():
-            queryset = queryset.filter(pk__in=selected)
-        elif section.kind == HomeSection.Kind.FEATURED:
+        serializer = self.context["product_serializer"]
+        if section.has_selected_products:
+            selected = self.context["selected_products"]
+            items = sorted((selected[item.pk] for item in section.selected_products if item.pk in selected),
+                           key=lambda item: self.context["product_order"][item.pk])
+            return serializer(items[:12], many=True).data
+
+        defaults = self.context["default_products"]
+        if section.kind in defaults:
+            return defaults[section.kind]
+        queryset = products(cards=self.context["cards"])
+        if section.kind == HomeSection.Kind.FEATURED:
             queryset = queryset.filter(featured=True)
         elif section.kind == HomeSection.Kind.OFFERS:
             queryset = queryset.filter(discount_price__isnull=False)
@@ -132,17 +139,54 @@ class SectionSerializer(serializers.ModelSerializer):
             queryset = queryset.annotate(units_sold=Subquery(totals)).filter(units_sold__gt=0).order_by("-units_sold", "-pk")
         elif section.kind != HomeSection.Kind.NEW:
             return []
-        return ProductSerializer(queryset[:12], many=True).data
+        defaults[section.kind] = serializer(queryset[:12], many=True).data
+        return defaults[section.kind]
 
     @extend_schema_field(CategorySerializer(many=True))
     def get_categories(self, section):
-        return CategorySerializer(section.categories.filter(pk__in=public_category_ids())[:12], many=True).data
+        return CategorySerializer(section.visible_categories[:12], many=True).data
 
 
+class CardSectionSerializer(SectionSerializer):
+    @extend_schema_field(ProductCardSerializer(many=True))
+    def get_products(self, section):
+        return super().get_products(section)
+
+
+
+
+@extend_schema(
+    parameters=[OpenApiParameter("view", str, enum=["card"])],
+    responses=PolymorphicProxySerializer(
+        component_name="HomepageSection", serializers=[SectionSerializer, CardSectionSerializer],
+        resource_type_field_name=None, many=True,
+    ),
+)
 class HomepageView(generics.ListAPIView):
     authentication_classes = []
     serializer_class = SectionSerializer
     queryset = HomeSection.objects.filter(published=True)
+
+    def list(self, request, *args, **kwargs):
+        cards = request.query_params.get("view") == "card"
+        visible = public_category_ids()
+        assignments = HomeSection.products.through.objects.filter(homesection_id=OuterRef("pk"))
+        sections = list(self.get_queryset().annotate(has_selected_products=Exists(assignments)).prefetch_related(
+            Prefetch("products", queryset=Product.objects.filter(
+                active=True, category_id__in=visible,
+            ).only("pk")[:12], to_attr="selected_products"),
+            Prefetch("categories", queryset=Category.objects.filter(pk__in=visible)[:12], to_attr="visible_categories"),
+        ))
+        ids = {product.pk for section in sections for product in section.selected_products}
+        selected = list(products(cards=cards).filter(pk__in=ids)) if ids else []
+        serializer = CardSectionSerializer if cards else SectionSerializer
+        return Response(serializer(sections, many=True, context={
+            "cards": cards,
+            "product_serializer": ProductCardSerializer if cards else ProductSerializer,
+            "selected_products": {product.pk: product for product in selected},
+            "product_order": {product.pk: index for index, product in enumerate(selected)},
+            "default_products": {},
+        }).data)
 
 
 class SitemapEntry(serializers.Serializer):

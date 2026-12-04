@@ -57,6 +57,31 @@ class ProductSerializer(serializers.ModelSerializer):
                   "images", "specifications")
 
 
+class CardVariantSerializer(serializers.Serializer):
+    unit_price = serializers.IntegerField()
+    available = serializers.IntegerField(source="stock.available", default=0)
+
+
+class CardImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ("image", "alt")
+
+
+class ProductCardSerializer(serializers.ModelSerializer):
+    variants = CardVariantSerializer(source="public_variants", many=True)
+    images = CardImageSerializer(source="card_images", many=True)
+
+    class Meta:
+        model = Product
+        fields = ("name", "slug", "brand", "base_price", "variants", "images")
+
+
+class ProductPagination(CatalogPagination):
+    page_size_query_param = "limit"
+    max_page_size = CatalogPagination.page_size
+
+
 class CategoryList(generics.ListAPIView):
     authentication_classes = []
     serializer_class = CategorySerializer
@@ -75,16 +100,22 @@ class CategoryDetail(generics.RetrieveAPIView):
 @extend_schema(parameters=[
     OpenApiParameter("q", str, description="جست‌وجوی نام یا شناسه"),
     OpenApiParameter("category", str, description="نامک دسته‌بندی"),
+    OpenApiParameter("view", str, enum=["card"], description="نمای سبک کارت محصول"),
     OpenApiParameter("featured", str, enum=["1"], description="فقط محصولات منتخب"),
 ])
 class ProductList(generics.ListAPIView):
     authentication_classes = []
     serializer_class = ProductSerializer
-    pagination_class = CatalogPagination
+    pagination_class = ProductPagination
+
+    def get_serializer_class(self):
+        if self.request and self.request.query_params.get("view") == "card":
+            return ProductCardSerializer
+        return ProductSerializer
 
     def get_queryset(self):
         category = self.request.query_params.get("category", "")[:160] or None
-        queryset = products(category)
+        queryset = products(category, cards=self.request.query_params.get("view") == "card")
         if self.request.query_params.get("featured") == "1":
             queryset = queryset.filter(featured=True)
         if query := self.request.query_params.get("q", "").strip()[:100]:

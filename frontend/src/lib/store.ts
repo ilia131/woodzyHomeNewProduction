@@ -1,10 +1,10 @@
 import { cache } from "react";
+import { backendApi } from "./backend-api";
 
 export const siteUrl = (process.env.PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 export const readApi = cache(async <T,>(path: string): Promise<T | null> => {
-  const api = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8000/api/v1";
-  const response = await fetch(`${api.replace(/\/$/, "")}/${path}`, {
+  const response = await fetch(`${backendApi()}/${path}`, {
     cache: "no-store",
     headers: { "X-Forwarded-Proto": new URL(siteUrl).protocol.slice(0, -1) },
     signal: AbortSignal.timeout(8000),
@@ -17,7 +17,12 @@ export const readApi = cache(async <T,>(path: string): Promise<T | null> => {
 export function mediaPath(value: string | null | undefined) {
   if (!value) return undefined;
   const url = new URL(value, siteUrl);
-  return url.pathname.startsWith("/media/") ? url.pathname : undefined;
+  if (!url.pathname.startsWith("/media/")) return undefined;
+  const upstream = new URL(backendApi());
+  if (upstream.protocol === "https:" && upstream.origin !== new URL(siteUrl).origin) {
+    return new URL(url.pathname, upstream).toString();
+  }
+  return url.pathname;
 }
 
 export function localPath(value: string | undefined) {

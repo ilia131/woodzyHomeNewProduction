@@ -35,3 +35,28 @@ class ContentTests(TestCase):
         for email in ("A@example.test", "a@example.test"):
             self.assertEqual(self.client.post("/api/v1/content/newsletter/", {"email": email}).status_code, 204)
         self.assertEqual(Subscriber.objects.count(), 1)
+
+    def test_curated_homepage_cards_batch_queries(self):
+        from apps.catalog.models import Category, Product, Variant
+        from apps.inventory.services import change_stock
+
+        category = Category.objects.create(name="میز", slug="میز")
+        product = Product.objects.create(
+            name="میز", slug="میز-آزمایش", sku="PERF-1", category=category,
+            active=True, base_price=200, discount_price=150, description="شرح کامل",
+        )
+        variant = Variant.objects.create(product=product, sku="PERF-V")
+        change_stock(variant.pk, on_hand_delta=2, reason="آزمایش")
+        for index in range(4):
+            section = HomeSection.objects.create(title=str(index), kind="featured", published=True)
+            section.products.add(product)
+
+        with self.assertNumQueries(8):
+            response = self.client.get("/api/v1/content/homepage/?view=card")
+        self.assertEqual(response.status_code, 200)
+        for section in response.json():
+            card = section["products"][0]
+            self.assertEqual(card["variants"], [{"unit_price": 150, "available": 2}])
+            self.assertNotIn("description", card)
+        full = self.client.get("/api/v1/content/homepage/").json()
+        self.assertEqual(full[0]["products"][0]["description"], "شرح کامل")

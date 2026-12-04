@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Vazirmatn } from "next/font/google";
 import { Footer, Header } from "../components/shop";
 import "./globals.css";
 
-const vazirmatn = localFont({
-  src: "./Vazirmatn.woff2",
-  weight: "100 900",
+const vazirmatn = Vazirmatn({
+  subsets: ["arabic"],
+  weight: "variable",
+  preload: true,
   display: "swap",
 });
 

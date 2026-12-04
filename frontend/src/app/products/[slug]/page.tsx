@@ -4,7 +4,7 @@ import { ProductControls, ReviewForm } from "../../../features/product";
 import { jalali, number } from "../../../lib/format";
 import { breadcrumbs, editorialSchema, pageMetadata, resolveMissing } from "../../../lib/seo";
 import { mediaPath, readApi, routeSegment, siteUrl } from "../../../lib/store";
-import type { Page, Product, Review } from "../../../lib/types";
+import type { Page, Product, ProductCard, Review } from "../../../lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -23,7 +23,7 @@ export default async function ProductPage({ params }: Props) {
   const product = await load(slug);
   const path = `/products/${slug}`;
   const [related, reviews, schema] = await Promise.all([
-    readApi<Page<Product>>(`catalog/products/?category=${encodeURIComponent(product.category)}`),
+    readApi<Page<ProductCard>>(`catalog/products/?view=card&limit=5&category=${encodeURIComponent(product.category)}`),
     readApi<Page<Review>>(`catalog/products/${encodeURIComponent(slug)}/reviews/`),
     editorialSchema(path),
   ]);
@@ -47,7 +47,8 @@ export default async function ProductPage({ params }: Props) {
     <StructuredData values={[markup,
       breadcrumbs([{ name: "خانه", path: "/" }, { name: "محصولات", path: "/products" }, { name: product.name, path }]), schema]} />
     <PageHeading title={product.name} trail="محصولات" />
-    <ProductControls product={{ ...product, images }} />
+    <ProductControls product={{ name: product.name, slug: product.slug, sku: product.sku, brand: product.brand,
+      short_description: product.short_description, base_price: product.base_price, variants: product.variants, images }} />
     {(product.description || product.specifications.length > 0) && <section className="panel stack">
       <SectionHeading>معرفی و مشخصات</SectionHeading>
       {product.description && <ArticleBody body={product.description} />}

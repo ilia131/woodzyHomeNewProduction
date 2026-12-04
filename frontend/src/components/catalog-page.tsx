@@ -1,6 +1,6 @@
 import { CatalogCards, PageHeading, Pagination } from "./shop";
 import { readApi } from "../lib/store";
-import type { Page, Product } from "../lib/types";
+import type { Page, ProductCard } from "../lib/types";
 
 export type ListSearch = { page?: string; q?: string; featured?: string };
 
@@ -12,9 +12,9 @@ export async function CatalogPage({ title, description, path, search, category }
   const filters: Record<string, string> = {};
   if (search.q) filters.q = search.q.slice(0, 100);
   if (search.featured === "1") filters.featured = "1";
-  const query = new URLSearchParams({ ...filters, page: String(page) });
+  const query = new URLSearchParams({ ...filters, page: String(page), view: "card" });
   if (category) query.set("category", category);
-  const result = await readApi<Page<Product>>(`catalog/products/?${query}`);
+  const result = await readApi<Page<ProductCard>>(`catalog/products/?${query}`);
   return <div className="shell page-space">
     <PageHeading title={title} description={description} trail={category ? "دسته‌بندی‌ها" : undefined} />
     <CatalogCards products={result?.results ?? []} />
